@@ -21,8 +21,20 @@ pre-commit:
         fi
         ruff check -- {staged_files} &&
           ruff format --check -- {staged_files}
+    secrets:
+      run: |
+        command -v gitleaks >/dev/null 2>&1 || { echo 'Install Gitleaks 8.19 or later to scan staged changes.' >&2; exit 1; }
+        gitleaks git --staged --redact --no-banner
 
 pre-push:
+  commands:
+    verify-push:
+      use_stdin: true
+      run: sh .lefthook/push.sh
+
+push-checks:
+  # The pre-push wrapper overrides this default with the actual updated paths.
+  files: git ls-files
   commands:
     cargo-deny:
       glob: "{Cargo.toml,Cargo.lock,deny.toml,**/Cargo.toml,**/Cargo.lock,**/deny.toml}"
@@ -46,6 +58,9 @@ pre-push:
         else
           printf '%s\n' 'actionlint is unavailable locally. CI will validate the workflows.'
         fi
+    rust-tests:
+      glob: ["*.rs", "Cargo.lock", "Cargo.toml", "rust-toolchain*", ".cargo/**", "**/Cargo.lock", "**/Cargo.toml"]
+      run: cargo test --locked --workspace
 
 commit-msg:
   commands:
