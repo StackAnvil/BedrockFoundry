@@ -660,7 +660,7 @@ version = "0.2.0"
 dependencies = [
  "aes 0.8.4",
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bedrock-services",
  "cfb8",
  "clap",
