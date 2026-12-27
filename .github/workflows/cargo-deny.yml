@@ -18,12 +18,10 @@ jobs:
           persist-credentials: false
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
-          tool: cargo-deny@0.20.2
+          tool: cargo-deny@0.22.3
       - name: Install pinned Rust toolchain
         run: rustup show
       - name: Check application dependencies
         run: cargo deny --locked check
       - name: Check the separate fuzz workspace
         run: cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
-      - name: Check vendored xattr dependencies
-        run: cargo deny --locked --manifest-path vendor/xattr/Cargo.toml --config vendor/xattr/deny.toml check

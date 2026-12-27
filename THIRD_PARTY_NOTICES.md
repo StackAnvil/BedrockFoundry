@@ -15,23 +15,10 @@ includes its own LICENSE and THIRD_PARTY_NOTICES.md in Cargo's dependency checko
 
 ## GPUI
 
-[GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) 0.2.2 and
-[GPUI Component](https://github.com/longbridge/gpui-component) 0.5.1 are
-Apache-2.0 licensed. They and their dependencies provide windowing, text, and UI
-components. They are dependencies, not vendored application source.
-
-## Vendored xattr compatibility fix
-
-`vendor/xattr` contains xattr 0.2.3 by Steven Allen, distributed under MIT or
-Apache-2.0. The original license texts remain in that directory. Foundry changes
-its missing-attribute constant on Linux and Android to libc::ENODATA. Current
-libc releases removed their historical ENOATTR alias. This preserves the old
-xattr API required by GPUI 0.2.2's tar dependency.
-
-Foundry also applies its Clippy checks to this copy. The attribute iterator
-stops if the operating system returns a name without a null terminator.
-Each unsafe block documents the conditions its operation requires. Calls to the
-operating system and the buffer allocator use separate unsafe blocks.
+[GPUI and GPUI Platform](https://github.com/zed-industries/gpui) 0.3.0 and
+[GPUI Component](https://github.com/longbridge/gpui-kit) 1.1.0 provide the
+desktop window, text rendering and controls. All three use the Apache-2.0
+license.
 
 ## Minecraft content
 

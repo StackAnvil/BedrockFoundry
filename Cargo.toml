@@ -10,7 +10,7 @@ publish = false
 
 [features]
 default = ["desktop"]
-desktop = ["dep:gpui", "dep:gpui-component", "dep:open"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:open"]
 
 [dependencies]
 anyhow = "1"
@@ -21,8 +21,9 @@ cfb8 = "0.8"
 clap = { version = "4", features = ["derive"] }
 directories = "6"
 fs2 = "0.4"
-gpui = { version = "=0.2.2", optional = true }
-gpui-component = { version = "=0.5.1", optional = true }
+gpui = { version = "=0.3.0", optional = true }
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11"], optional = true }
+gpui-component = { version = "=1.1.0", optional = true }
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
 open = { version = "5", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "stream"] }
@@ -49,11 +50,6 @@ incremental = false
 [profile.release]
 strip = true
 lto = "thin"
-
-# GPUI 0.2.2's tar dependency uses xattr 0.2.3. Preserve its API while fixing
-# the Linux ENOATTR alias removed by current libc releases.
-[patch.crates-io]
-xattr = { path = "vendor/xattr" }
 
 [lints.clippy]
 nursery = { level = "warn", priority = -1 }

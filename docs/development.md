@@ -43,7 +43,7 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
-Use cargo-deny 0.20.2 to check both lockfiles. The application and fuzz targets
+Use cargo-deny 0.22.3 to check both lockfiles. The application and fuzz targets
 use separate Cargo workspaces. Update their ZIP libraries together.
 
 ```sh
@@ -51,7 +51,11 @@ cargo deny --locked check
 cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
 ```
 
-See `lefthook.yml` for the vendored xattr command.
+On Linux, GPUI still needs zbus 5.19.0. A local D-Bus message can interrupt
+desktop integration. The [RUSTSEC-2026-0724](https://github.com/RustSec/advisory-db/blob/main/crates/zbus/RUSTSEC-2026-0724.md)
+exception covers only this version and its listed callers through January 26,
+2027. Other versions must be at least 6.9.0. When GPUI supports a fixed release,
+update the lockfile and remove the exception and both zbus bans from `deny.toml`.
 
 For the CLI and core tests without GPUI, use:
 
@@ -75,7 +79,3 @@ A single process holds the application directory lease. The desktop serializes
 account operations on its worker thread. Add-on installs stage files before
 activation and retain a recovery journal until the operation commits. Startup
 restores an unfinished installation before exposing the server list.
-
-The small xattr compatibility patch in `vendor/` supports the published GPUI
-release with current libc. Keep its upstream license files and explain any
-future changes in `THIRD_PARTY_NOTICES.md`.

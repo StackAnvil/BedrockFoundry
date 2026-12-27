@@ -459,34 +459,34 @@ impl Foundry {
                 log = log.child(div().child(line.clone()));
             }
         }
-        let can_send = server.running && !self.busy();
+        if !server.running {
+            log = log.rounded_b(px(8.));
+        }
         div()
             .flex()
             .flex_col()
             .child(log)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .p_2()
-                    .rounded_b(px(8.))
-                    .bg(rgb(0x2d3437))
-                    .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.console).disabled(!server.running)),
-                    )
-                    .child(
-                        Button::new("send-command")
-                            .primary()
-                            .label("Send")
-                            .disabled(!can_send)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.send_command(window, cx)),
-                            ),
-                    ),
-            )
+            .when(server.running, |panel| {
+                panel.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .p_2()
+                        .rounded_b(px(8.))
+                        .bg(rgb(0x2d3437))
+                        .child(div().flex_1().child(Input::new(&self.console)))
+                        .child(
+                            Button::new("send-command")
+                                .primary()
+                                .label("Send")
+                                .disabled(self.busy())
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.send_command(window, cx);
+                                })),
+                        ),
+                )
+            })
             .child(
                 div()
                     .pt_2()

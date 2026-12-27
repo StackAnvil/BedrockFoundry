@@ -10,10 +10,9 @@ mod worker;
 
 use bedrock_foundry::marketplace::{CatalogQuery, PurchaseQuote};
 use gpui::{
-    AnyElement, App, AppContext, Application, Bounds, ClipboardItem, Div, Entity, FontWeight,
-    ObjectFit, PathPromptOptions, ScrollHandle, SharedString, Stateful, Subscription,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, img, prelude::*, px, rgb, rgba,
-    size,
+    AnyElement, App, AppContext, Bounds, ClipboardItem, Div, Entity, FontWeight, ObjectFit,
+    PathPromptOptions, ScrollHandle, SharedString, Stateful, Subscription, TitlebarOptions, Window,
+    WindowBounds, WindowOptions, div, img, prelude::*, px, rgb, rgba, size,
 };
 use gpui_component::{
     ActiveTheme, Disableable, Root, Sizable, Theme, ThemeMode,
@@ -1051,28 +1050,31 @@ fn scrim(id: &'static str) -> Stateful<Div> {
 }
 
 pub fn launch(root: Option<PathBuf>) {
-    Application::new().run(move |cx| {
+    gpui_platform::application().run(move |cx| {
         gpui_component::init(cx);
         Theme::change(ThemeMode::Light, None, cx);
-        {
-            // The default Linux mono family is often missing, which would
-            // misalign BDS console output. Use the first installed one.
-            if cfg!(target_os = "linux") {
-                let installed = cx.text_system().all_font_names();
-                if let Some(family) = [
-                    "DejaVu Sans Mono",
-                    "Noto Sans Mono",
-                    "Liberation Mono",
-                    "Ubuntu Mono",
-                    "Adwaita Mono",
-                ]
-                .into_iter()
-                .find(|family| installed.iter().any(|name| name == family))
-                {
-                    cx.global_mut::<Theme>().mono_font_family = family.into();
-                }
+        let mut mono = None;
+        // The default Linux mono family is often missing, which would
+        // misalign BDS console output. Use the first installed one.
+        if cfg!(target_os = "linux") {
+            let installed = cx.text_system().all_font_names();
+            if let Some(family) = [
+                "DejaVu Sans Mono",
+                "Noto Sans Mono",
+                "Liberation Mono",
+                "Ubuntu Mono",
+                "Adwaita Mono",
+            ]
+            .into_iter()
+            .find(|family| installed.iter().any(|name| name == family))
+            {
+                mono = Some(family);
             }
-            let theme = cx.global_mut::<Theme>();
+        }
+        Theme::update(cx, |theme| {
+            if let Some(family) = mono {
+                theme.mono_font_family = family.into();
+            }
             theme.radius = px(6.);
             theme.radius_lg = px(8.);
             let colors = &mut theme.colors;
@@ -1093,9 +1095,21 @@ pub fn launch(root: Option<PathBuf>) {
             colors.secondary_hover = rgb(0xd9ddd5).into();
             colors.secondary_active = rgb(0xcfd4cb).into();
             colors.secondary_foreground = rgb(INK).into();
+            colors.button_primary = colors.primary;
+            colors.button_primary_active = colors.primary_active;
+            colors.button_primary_hover = colors.primary_hover;
+            colors.button_primary_foreground = colors.primary_foreground;
+            colors.button_secondary = colors.secondary;
+            colors.button_secondary_active = colors.secondary_active;
+            colors.button_secondary_hover = colors.secondary_hover;
+            colors.button_secondary_foreground = colors.secondary_foreground;
+            colors.button_danger = colors.danger;
+            colors.button_danger_active = colors.danger_active;
+            colors.button_danger_hover = colors.danger_hover;
+            colors.button_danger_foreground = colors.danger_foreground;
             colors.switch = rgb(0xbfc5bd).into();
-        }
-        cx.on_window_closed(|cx| {
+        });
+        cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
@@ -1104,7 +1118,7 @@ pub fn launch(root: Option<PathBuf>) {
         let viewport = cx
             .primary_display()
             .map_or(size(px(1280.), px(900.)), |display| display.bounds().size);
-        if let Err(error) = cx.open_window(
+        let window = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
@@ -1125,10 +1139,14 @@ pub fn launch(root: Option<PathBuf>) {
                 let foundry = cx.new(|cx| Foundry::new(root.clone(), window, cx));
                 cx.new(|cx| Root::new(foundry, window, cx))
             },
-        ) {
-            eprintln!("Cannot open the desktop window: {error}");
-            cx.quit();
-        }
+        );
+        cx.spawn(async move |cx| {
+            if let Err(error) = window.await {
+                eprintln!("Cannot open the desktop window: {error}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
         cx.activate(true);
     });
 }

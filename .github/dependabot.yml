@@ -10,6 +10,8 @@ updates:
       zip:
         patterns: ["zip"]
         group-by: dependency-name
+      desktop:
+        patterns: ["gpui", "gpui_platform", "gpui-component"]
       compatible-rust-dependencies:
         update-types: [minor, patch]
     commit-message:

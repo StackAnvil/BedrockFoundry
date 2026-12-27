@@ -8,10 +8,6 @@ pre-commit:
       files: git diff --cached --name-only --diff-filter=ACMR
       glob: "{*.rs,Cargo.toml,rust-toolchain.toml,rustfmt.toml,.rustfmt.toml}"
       run: cargo fmt --all --check
-    rustfmt-xattr:
-      files: git diff --cached --name-only --diff-filter=ACMR
-      glob: "{vendor/xattr/**,rust-toolchain.toml,rustfmt.toml,.rustfmt.toml}"
-      run: cargo fmt --manifest-path vendor/xattr/Cargo.toml --check
     ruff:
       glob: "*.py"
       run: |
@@ -40,13 +36,12 @@ push-checks:
       glob: "{Cargo.toml,Cargo.lock,deny.toml,**/Cargo.toml,**/Cargo.lock,**/deny.toml}"
       run: |
         cargo deny --locked check &&
-          cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check &&
-          cargo deny --locked --manifest-path vendor/xattr/Cargo.toml --config vendor/xattr/deny.toml check
+          cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
     clippy:
-      glob: "{*.rs,Cargo.toml,Cargo.lock,rust-toolchain.toml,clippy.toml,.clippy.toml,.cargo/**,vendor/xattr/**}"
+      glob: "{*.rs,Cargo.toml,Cargo.lock,rust-toolchain.toml,clippy.toml,.clippy.toml,.cargo/**}"
       run: cargo clippy --locked --all-targets -- -D warnings
     check-cli:
-      glob: "{*.rs,Cargo.toml,Cargo.lock,rust-toolchain.toml,.cargo/**,vendor/xattr/**}"
+      glob: "{*.rs,Cargo.toml,Cargo.lock,rust-toolchain.toml,.cargo/**}"
       run: cargo check --locked --no-default-features
     python-tests:
       glob: "tools/**"

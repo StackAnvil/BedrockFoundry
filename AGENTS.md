@@ -24,8 +24,8 @@ cargo build --locked
 python3 -m unittest discover -s tools -p 'test_*.py'
 ```
 
-Install cargo-deny 0.20.2 for the pre-push checks. The hook checks the application,
-the fuzz workspace and vendored xattr when a Cargo manifest, lockfile or deny.toml changes.
+Install cargo-deny 0.22.3 for the pre-push checks. The hook checks the application
+and the fuzz workspace when a Cargo manifest, lockfile or deny.toml changes.
 
 Run focused tests first. Test observable archive admission, entitlement checks,
 world activation, recovery, configuration, and process ownership. A unit test does
@@ -39,8 +39,7 @@ Run actionlint when workflows change and the packaging tests when release tools 
 
 Keep this project MIT licensed. Do not copy GPL or LGPL implementation code into
 it. Protocol field names and behavior need versioned evidence. Preserve notices
-for permissively licensed dependencies and vendored code. The xattr patch is a
-compatibility fix for the published GPUI dependency, not an application feature.
+for permissively licensed dependencies and vendored code.
 
 ## UI and documentation
 
