@@ -380,14 +380,33 @@ fn missing_pack_dependency_leaves_server_configuration_unchanged() {
     clippy::disallowed_methods,
     reason = "This synchronous test reads or writes local fixtures"
 )]
-fn backup_includes_world_settings_and_addon_files() {
+fn distribution_import_and_backup_preserve_the_world_and_unicode_file_names() {
     let temp = tempfile::tempdir().unwrap();
     let store = Store::open(Some(temp.path().to_path_buf())).unwrap();
-    let config = ServerConfig::new("Friends".into(), 19132).unwrap();
+    let mut config = ServerConfig::new("Friends".into(), 19132).unwrap();
     server::save(&store.root, &config).unwrap();
     let home = server::home(&store.root, config.id);
     std::fs::create_dir_all(home.join("worlds/world")).unwrap();
     std::fs::write(home.join("worlds/world/level.dat"), b"world-state").unwrap();
+    let executable = if cfg!(windows) {
+        "bedrock_server.exe"
+    } else {
+        "bedrock_server"
+    };
+    let pack_file = "resource_packs/local/Überblick.txt";
+    let distribution = archive(vec![
+        (executable, b"fixture".to_vec()),
+        (pack_file, b"local resource".to_vec()),
+        ("worlds/world/level.dat", b"packaged world".to_vec()),
+        ("server.properties", b"server-port=19147".to_vec()),
+    ]);
+    server::import_distribution(&store.root, &mut config, &distribution, "1.26.60.6".into())
+        .unwrap();
+    assert_eq!(
+        server::list(&store.root).unwrap()[0].version.as_deref(),
+        Some("1.26.60.6")
+    );
+    assert_eq!(std::fs::read(home.join(executable)).unwrap(), b"fixture");
     let archive = server::backup(&store.root, &config).unwrap();
     let mut zip = zip::ZipArchive::new(std::fs::File::open(archive).unwrap()).unwrap();
     let mut bytes = Vec::new();
@@ -398,6 +417,22 @@ fn backup_includes_world_settings_and_addon_files() {
     assert_eq!(bytes, b"world-state");
     zip.by_name("foundry.json")
         .expect("Backup omitted foundry.json");
+    assert!(matches!(
+        zip.by_name(executable),
+        Err(zip::result::ZipError::FileNotFound)
+    ));
+    let mut text = String::new();
+    zip.by_name(pack_file)
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    assert_eq!(text, "local resource");
+    text.clear();
+    zip.by_name("server.properties")
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    assert!(text.lines().any(|line| line == "server-port=19132"));
 }
 #[test]
 fn another_process_cannot_open_the_same_application_store() {

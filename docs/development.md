@@ -43,8 +43,15 @@ cargo test --locked --all-targets
 cargo build --locked
 ```
 
-Use cargo-deny 0.20.2 to check dependencies. Run `cargo deny --locked check` for
-the application and see `lefthook.yml` for the vendored xattr command.
+Use cargo-deny 0.20.2 to check both lockfiles. The application and fuzz targets
+use separate Cargo workspaces. Update their ZIP libraries together.
+
+```sh
+cargo deny --locked check
+cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check
+```
+
+See `lefthook.yml` for the vendored xattr command.
 
 For the CLI and core tests without GPUI, use:
 

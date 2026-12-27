@@ -130,7 +130,7 @@ fn read_zip_with_budget(bytes: &[u8], budget: &mut u64) -> Result<BTreeMap<Strin
     let mut files = BTreeMap::new();
     for n in 0..zip.len() {
         let mut file = zip.by_index(n)?;
-        let name = file.name().to_owned();
+        let name = file.name()?.into_owned();
         safe_relative(name.trim_end_matches('/'))?;
         ensure!(
             file.unix_mode().is_none_or(|m| m & 0o170_000 != 0o120_000),

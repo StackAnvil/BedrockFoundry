@@ -68,7 +68,7 @@ fuzz_target!(|entries: Vec<Entry>| {
     let mut expected = BTreeMap::new();
     for index in 0..archive.len() {
         let mut member = archive.by_index(index).expect("read written member");
-        let name = member.name().to_owned();
+        let name = member.name().expect("read written name").into_owned();
         let symlink = member
             .unix_mode()
             .is_some_and(|mode| mode & 0o170_000 == 0o120_000);

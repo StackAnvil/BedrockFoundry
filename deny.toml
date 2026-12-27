@@ -5,14 +5,6 @@ all-features = true
 unmaintained = "workspace"
 unsound = "all"
 yanked = "deny"
-ignore = [
-    { id = "RUSTSEC-2026-0367", reason = "Foundry reads ZIP members and writes new files without applying archive permissions." },
-    { id = "RUSTSEC-2026-0368", reason = "Foundry rejects ZIP symlinks and never calls ZipArchive::extract." },
-    { id = "RUSTSEC-2026-0369", reason = "Foundry rejects ZIP symlinks and uses neither extraction API." },
-    { id = "RUSTSEC-2026-0429", reason = "Foundry rejects ZIP symlinks and never calls ZipArchive::extract." },
-    { id = "RUSTSEC-2026-0545", reason = "Foundry disables zip's aes-crypto feature and does not open password-protected entries." },
-    { id = "RUSTSEC-2026-0548", reason = "Foundry reads entries from the same ZipArchive it inspects and never uses the streaming ZIP API." },
-]
 
 [licenses]
 confidence-threshold = 0.93

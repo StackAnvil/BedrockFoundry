@@ -1,12 +1,15 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /
+    directories: ["/", "/fuzz"]
     schedule:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
     groups:
+      zip:
+        patterns: ["zip"]
+        group-by: dependency-name
       compatible-rust-dependencies:
         update-types: [minor, patch]
     commit-message:

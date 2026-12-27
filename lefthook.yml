@@ -40,6 +40,7 @@ push-checks:
       glob: "{Cargo.toml,Cargo.lock,deny.toml,**/Cargo.toml,**/Cargo.lock,**/deny.toml}"
       run: |
         cargo deny --locked check &&
+          cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check &&
           cargo deny --locked --manifest-path vendor/xattr/Cargo.toml --config vendor/xattr/deny.toml check
     clippy:
       glob: "{*.rs,Cargo.toml,Cargo.lock,rust-toolchain.toml,clippy.toml,.clippy.toml,.cargo/**,vendor/xattr/**}"
