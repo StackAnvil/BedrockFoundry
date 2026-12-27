@@ -104,3 +104,101 @@ fn json_run_reports_readiness_and_stops_the_server_when_input_closes() {
         b"graceful exit"
     );
 }
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "The fixture runs the CLI against an isolated server process"
+)]
+fn json_run_keeps_readiness_and_repeated_lines_after_the_console_scrolls() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = fake_server(temp.path());
+    let home = server::home(temp.path(), config.id);
+    std::fs::write(
+        home.join("bedrock_server"),
+        br#"#!/bin/sh
+echo '[INFO] Server started.'
+i=0
+while [ "$i" -lt 1500 ]; do
+  echo 'saving chunk'
+  i=$((i + 1))
+done
+read -r command
+echo 'world saved'
+"#,
+    )
+    .unwrap();
+    // Closing stdin asks Foundry to stop. The child still emits output before it exits.
+    let output = foundry(temp.path())
+        .args(["server", "run", &config.id.to_string(), "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let events: Vec<serde_json::Value> = output
+        .stdout
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(|line| serde_json::from_slice(line).unwrap())
+        .collect();
+    assert_eq!(events.len(), 1504);
+    assert_eq!(events[0]["line"], "[INFO] Server started.");
+    assert_eq!(events[1]["event"], "ready");
+    assert!(
+        events[2..1502]
+            .iter()
+            .all(|event| event["line"] == "saving chunk")
+    );
+    assert_eq!(events[1502]["line"], "world saved");
+    assert_eq!(events[1503]["event"], "stopped");
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "This test starts a local process twice and waits for its pipe readers"
+)]
+fn readiness_survives_log_rotation_but_not_a_restart() {
+    let temp = tempfile::tempdir().unwrap();
+    let config = fake_server(temp.path());
+    let home = server::home(temp.path(), config.id);
+    let processes = server::Processes::default();
+    std::fs::write(
+        home.join("bedrock_server"),
+        br#"#!/bin/sh
+if [ ! -e first ]; then
+  touch first
+  echo 'Server started.'
+  i=0
+  while [ "$i" -lt 1500 ]; do
+    echo 'loading chunk'
+    i=$((i + 1))
+  done
+fi
+echo 'Waiting for command'
+read -r command
+"#,
+    )
+    .unwrap();
+    for ready in [true, false] {
+        processes.start(temp.path(), &config).unwrap();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let logs = processes.logs(config.id);
+            if logs
+                .last()
+                .is_some_and(|line| line == "Waiting for command")
+            {
+                assert!(!logs.iter().any(|line| server::is_ready_line(line)));
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Missing server output"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(processes.ready(config.id).unwrap(), ready);
+        processes.stop(config.id).unwrap();
+        assert!(!processes.ready(config.id).unwrap());
+    }
+}

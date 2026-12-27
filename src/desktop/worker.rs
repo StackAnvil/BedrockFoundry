@@ -379,7 +379,7 @@ fn snapshot(backend: &Backend, session: &Session) -> Result<Snapshot> {
         .map(|config| {
             let running = backend.processes.running(config.id)?;
             let logs = backend.processes.logs(config.id);
-            let ready = running && logs.iter().any(|line| line.contains("Server started."));
+            let ready = running && backend.processes.ready(config.id)?;
             Ok(ServerView {
                 config,
                 running,

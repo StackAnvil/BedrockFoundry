@@ -145,7 +145,47 @@ async fn run_server(backend: &Backend, id: Uuid, json: bool) -> Result<()> {
     let port = config.port;
     let processes = backend.processes.clone();
     let root = backend.store.root.clone();
-    tokio::task::spawn_blocking(move || processes.start(&root, &config)).await??;
+    let output =
+        tokio::task::spawn_blocking(move || processes.start_streaming(&root, &config)).await??;
+    // Keep draining output while the child saves its world and exits.
+    tokio::try_join!(
+        control_server(backend, id, json),
+        relay_console(output, port, json)
+    )?;
+    if json {
+        emit(&serde_json::json!({"event": "stopped"}))?;
+    }
+    Ok(())
+}
+
+fn emit(event: &serde_json::Value) -> Result<()> {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{event}")?;
+    out.flush()?;
+    Ok(())
+}
+
+async fn relay_console(
+    mut output: tokio::sync::mpsc::Receiver<String>,
+    port: u16,
+    json: bool,
+) -> Result<()> {
+    let mut ready = false;
+    while let Some(line) = output.recv().await {
+        if json {
+            emit(&serde_json::json!({"event": "log", "line": line}))?;
+            if !ready && server::is_ready_line(&line) {
+                ready = true;
+                emit(&serde_json::json!({"event": "ready", "host": "127.0.0.1", "port": port}))?;
+            }
+        } else {
+            println!("{line}");
+        }
+    }
+    Ok(())
+}
+
+async fn control_server(backend: &Backend, id: Uuid, json: bool) -> Result<()> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     std::thread::spawn(move || {
         for line in std::io::stdin()
@@ -158,14 +198,6 @@ async fn run_server(backend: &Backend, id: Uuid, json: bool) -> Result<()> {
             }
         }
     });
-    let emit = |event: serde_json::Value| -> Result<()> {
-        let mut out = std::io::stdout().lock();
-        writeln!(out, "{event}")?;
-        out.flush()?;
-        Ok(())
-    };
-    let mut last = Vec::new();
-    let mut ready = false;
     let mut tick = tokio::time::interval(std::time::Duration::from_millis(100));
     let mut input_open = true;
     loop {
@@ -177,28 +209,9 @@ async fn run_server(backend: &Backend, id: Uuid, json: bool) -> Result<()> {
                 None => input_open = false,
             },
             _ = tick.tick() => {
-                let logs = backend.processes.logs(id);
-                let overlap = last.len().min(logs.len());
-                let start = (0..=overlap).rev().find(|n| last[last.len() - n..] == logs[..*n]).unwrap_or(0);
-                for line in &logs[start..] {
-                    if json {
-                        emit(serde_json::json!({"event": "log", "line": line}))?;
-                        if !ready && server::is_ready_line(line) {
-                            ready = true;
-                            emit(serde_json::json!({"event": "ready", "host": "127.0.0.1", "port": port}))?;
-                        }
-                    } else {
-                        println!("{line}");
-                    }
-                }
-                std::io::stdout().flush()?;
-                last = logs;
                 if !backend.processes.running(id)? {break;}
             }
         }
-    }
-    if json {
-        emit(serde_json::json!({"event": "stopped"}))?;
     }
     Ok(())
 }

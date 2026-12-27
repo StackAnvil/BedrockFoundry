@@ -11,10 +11,14 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::{Duration, Instant},
 };
+use tokio::sync::mpsc;
 use uuid::Uuid;
 use zip::{ZipWriter, write::SimpleFileOptions};
 
@@ -632,6 +636,7 @@ pub struct Managed {
     child: Child,
     input: ChildStdin,
     pub lines: Arc<Mutex<VecDeque<String>>>,
+    ready: Arc<AtomicBool>,
 }
 impl Managed {
     pub fn command(&mut self, command: &str) -> Result<()> {
@@ -696,11 +701,39 @@ impl Processes {
         );
         Ok(())
     }
+    pub fn ready(&self, id: Uuid) -> Result<bool> {
+        Ok(self
+            .entries()?
+            .get_mut(&id)
+            .is_some_and(|process| process.running() && process.ready.load(Ordering::Relaxed)))
+    }
+
+    pub fn start(&self, root: &Path, config: &ServerConfig) -> Result<()> {
+        self.spawn(root, config, None)
+    }
+
+    /// The foreground CLI consumes every line, including output during shutdown.
+    /// The desktop only needs the most recent lines and process readiness.
+    pub fn start_streaming(
+        &self,
+        root: &Path,
+        config: &ServerConfig,
+    ) -> Result<mpsc::Receiver<String>> {
+        let (tx, rx) = mpsc::channel(128);
+        self.spawn(root, config, Some(tx))?;
+        Ok(rx)
+    }
+
     #[expect(
         clippy::disallowed_methods,
         reason = "The desktop worker and CLI blocking worker own synchronous process startup"
     )]
-    pub fn start(&self, root: &Path, config: &ServerConfig) -> Result<()> {
+    fn spawn(
+        &self,
+        root: &Path,
+        config: &ServerConfig,
+        stream: Option<mpsc::Sender<String>>,
+    ) -> Result<()> {
         let mut entries = self.entries()?;
         ensure!(
             !entries.get_mut(&config.id).is_some_and(Managed::running),
@@ -733,12 +766,19 @@ impl Processes {
             .context("BDS could not start. Check that its runtime libraries are installed.")?;
         let input = child.stdin.take().context("Cannot open the BDS console")?;
         let lines = Arc::new(Mutex::new(VecDeque::new()));
-        let file = Arc::new(Mutex::new(log));
+        let ready = Arc::new(AtomicBool::new(false));
+        // Only the readers own the sender. The CLI drains it until both pipes close.
+        let console = Arc::new(Mutex::new(ConsoleWriter {
+            file: log,
+            lines: Arc::clone(&lines),
+            ready: Arc::clone(&ready),
+            stream,
+        }));
         if let Some(out) = child.stdout.take() {
-            capture(out, Arc::clone(&lines), Arc::clone(&file));
+            capture(out, Arc::clone(&console));
         }
         if let Some(out) = child.stderr.take() {
-            capture(out, Arc::clone(&lines), file);
+            capture(out, console);
         }
         entries.insert(
             config.id,
@@ -746,6 +786,7 @@ impl Processes {
                 child,
                 input,
                 lines,
+                ready,
             },
         );
         drop(entries);
@@ -786,11 +827,34 @@ impl Processes {
     }
 }
 
-fn capture(
-    reader: impl Read + Send + 'static,
+struct ConsoleWriter {
+    file: File,
     lines: Arc<Mutex<VecDeque<String>>>,
-    file: Arc<Mutex<File>>,
-) {
+    ready: Arc<AtomicBool>,
+    stream: Option<mpsc::Sender<String>>,
+}
+
+impl ConsoleWriter {
+    fn record(&mut self, text: String) {
+        if let Err(error) = writeln!(self.file, "{text}") {
+            eprintln!("Could not write the server console log: {error}");
+        }
+        if is_ready_line(&text) {
+            self.ready.store(true, Ordering::Relaxed);
+        }
+        if let Some(stream) = &self.stream {
+            // The bounded channel slows the pipe reader if the CLI falls behind.
+            drop(stream.blocking_send(text));
+        } else if let Ok(mut lines) = self.lines.lock() {
+            lines.push_back(text);
+            if lines.len() > 1200 {
+                lines.pop_front();
+            }
+        }
+    }
+}
+
+fn capture(reader: impl Read + Send + 'static, console: Arc<Mutex<ConsoleWriter>>) {
     thread::spawn(move || {
         let mut reader = BufReader::new(reader);
         let mut line = Vec::new();
@@ -801,18 +865,8 @@ fn capture(
                 Ok(_) => {}
             }
             let text = String::from_utf8_lossy(&line).trim_end().to_string();
-            if let Ok(mut file) = file.lock() {
-                let result = writeln!(file, "{text}");
-                drop(file);
-                if let Err(error) = result {
-                    eprintln!("Could not write the server console log: {error}");
-                }
-            }
-            if let Ok(mut lines) = lines.lock() {
-                lines.push_back(text);
-                while lines.len() > 1200 {
-                    lines.pop_front();
-                }
+            if let Ok(mut console) = console.lock() {
+                console.record(text);
             }
         }
     });

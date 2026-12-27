@@ -108,7 +108,10 @@ add-on's `id` and `name`.
 - `{"event":"log","line":"..."}` for each BDS console line.
 - `{"event":"ready","host":"127.0.0.1","port":19132}` once, when BDS reports
   `Server started.` Players can join that address.
-- `{"event":"stopped"}` after BDS exits.
+- `{"event":"stopped"}` after BDS exits and Foundry sends the last log line.
+
+Keep reading output while the server shuts down. Foundry waits for a slow
+reader so that it can deliver repeated lines and the final world save message.
 
 Each input line is a console command. When input closes, Foundry stops the
 server. A controlling program that exits or crashes closes this input, so BDS
