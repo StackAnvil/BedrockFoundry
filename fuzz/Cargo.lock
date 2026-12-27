@@ -294,7 +294,7 @@ name = "bedrock-foundry-fuzz"
 version = "0.0.0"
 dependencies = [
  "arbitrary",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bedrock-foundry",
  "libfuzzer-sys",
  "serde_json",
